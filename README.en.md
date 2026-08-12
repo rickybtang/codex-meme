@@ -10,17 +10,28 @@ Codex Meme is a fully local community project built from three Codex hooks: `Ses
 
 ## Demo
 
-Natural reaction: after completing the normal answer, Codex may use one local candidate when the moment is appropriate and casual.
+<table>
+<tr><td align="center">
+<img src="docs/images/demo-natural-reaction.jpg" alt="Codex Meme natural reaction demo">
+<br><b>Natural reaction</b> · After completing the normal answer, Codex may use one local candidate when the moment is appropriate and casual.
+</td></tr>
+</table>
 
-![Codex Meme natural reaction demo](docs/images/demo-natural-reaction.jpg)
+<table>
+<tr><td align="center">
+<img src="docs/images/demo-direct-request.jpg" alt="Codex Meme rhetorical request demo">
+<br><b>Rhetorical direct request</b> · Expressions such as “Why not add a meme?” are recognized too.
+</td></tr>
+</table>
 
-Rhetorical direct request: expressions such as “Why not add a meme?” are recognized too.
-
-![Codex Meme rhetorical request demo](docs/images/demo-direct-request.jpg)
-
-Directed GIF request: requests such as “send me a GIF” draw only from enabled GIF assets.
-
-![Codex Meme directed GIF request demo](docs/images/demo-gif-request.webp)
+<div align="center">
+<table>
+<tr><td align="center">
+<img src="docs/images/demo-gif-request.webp" alt="Codex Meme directed GIF request demo" width="680">
+<br><b>Directed GIF request</b> · Requests such as “send me a GIF” draw only from enabled GIF assets.
+</td></tr>
+</table>
+</div>
 
 ## What it does
 

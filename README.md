@@ -10,17 +10,28 @@ Codex Meme 是一个完全本地运行的社区项目。它通过 `SessionStart`
 
 ## 效果演示
 
-自然触发：Codex 正常完成回答后，可以在合适的轻松场景使用一张本地候选。
+<table>
+<tr><td align="center">
+<img src="docs/images/demo-natural-reaction.jpg" alt="Codex Meme 自然触发演示">
+<br><b>自然触发</b> · Codex 正常完成回答后，可以在合适的轻松场景使用一张本地候选。
+</td></tr>
+</table>
 
-![Codex Meme 自然触发演示](docs/images/demo-natural-reaction.jpg)
+<table>
+<tr><td align="center">
+<img src="docs/images/demo-direct-request.jpg" alt="Codex Meme 反问式点播演示">
+<br><b>反问式点播</b> · “不来个表情包吗？”这类表达也能被识别。
+</td></tr>
+</table>
 
-反问式点播：“不来个表情包吗？”这类表达也能被识别。
-
-![Codex Meme 反问式点播演示](docs/images/demo-direct-request.jpg)
-
-GIF 定向点播：“来张动图”等请求只会从启用的 GIF 素材中选择。
-
-![Codex Meme GIF 定向点播演示](docs/images/demo-gif-request.webp)
+<div align="center">
+<table>
+<tr><td align="center">
+<img src="docs/images/demo-gif-request.webp" alt="Codex Meme GIF 定向点播演示" width="680">
+<br><b>GIF 定向点播</b> · “来张动图”等请求只会从启用的 GIF 素材中选择。
+</td></tr>
+</table>
+</div>
 
 ## 它会做什么
 
