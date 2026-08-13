@@ -78,6 +78,7 @@ FORCE_PATTERN_ZH = re.compile(
     r"|给我(?:一|1)?(?:张|个)(?:表情包|梗图)(?:吧|呗)?"
     r"|只(?:给我)?发(?:一|1)?(?:张|个)?(?:表情包|梗图)"
     r"|不(?:给我)?(?:发|来|甩|整)(?:一|1)?(?:张|个)?(?:表情包|梗图)(?:吗|么)"
+    r"|你不应该(?:给我)?(?:发|来|甩|整)(?:一|1)?(?:张|个)?(?:表情包|梗图)(?:吗|么)"
     r"|要不(?:你)?(?:给我)?(?:发|来|甩|整)(?:一|1)?(?:张|个)?(?:表情包|梗图)(?:吧|呗|呀|吗|么)?"
     r")$"
 )
@@ -99,7 +100,7 @@ FORCE_PATTERN_EN = re.compile(
 FOLLOWUP_PATTERN_ZH = re.compile(
     r"^(?:(?:(?:这个|这张)(?:不行|不好|不喜欢)|不要(?:这个|这张)))?"
     r"(?:"
-    r"再(?:来|整|发|甩)(?:一|1)?(?:张|个|点)?(?:别的|其他的|不一样的)?(?:看看|一下|吧|呗|呀)?"
+    r"再(?:来|整|发|甩)(?:一|1)?(?:张|个|点)?(?:表情包|梗图|图片|图)?(?:别的|其他的|不一样的)?(?:看看|一下|吧|呗|呀)?"
     r"|(?:给我)?换(?:(?:一|1)?(?:张|个)(?:别的|其他的|不一样的)?|(?:别的|其他的|不一样的))(?:看看|一下|吧|呗|呀)?"
     r"|(?:来|整|发)(?:一|1)?(?:张|个)?(?:别的|其他的|不一样的)(?:看看|一下|吧|呗|呀)?"
     r"|(?:还|再)?有(?:(?:没有|没)(?:别的|其他的)?|(?:别的|其他的)(?:吗|么|没)?|(?:吗|么))"
@@ -522,9 +523,10 @@ def main():
     asset_kind = requested_asset_kind(prompt)
     dynamic_forced = asset_kind == "gif"
     direct_forced = is_forced_request(prompt) or dynamic_forced
-    followup_forced = bool(slot.get("play_chain")) and (
-        is_followup_request(prompt) or dynamic_forced
-    )
+    # An explicit follow-up is a direct user request.  It must not depend on
+    # whether the previous candidate was rendered successfully: the model may
+    # have omitted the image even though the user still wants another one.
+    followup_forced = is_followup_request(prompt)
     forced = direct_forced or followup_forced
     force_source = "followup" if followup_forced else ("direct" if direct_forced else None)
     slot["play_chain"] = False

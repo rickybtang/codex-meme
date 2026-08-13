@@ -12,6 +12,7 @@ class PromptClassificationTests(unittest.TestCase):
             "不来个表情包吗？",
             "要不你整个梗图吧",
             "给我一个表情包",
+            "你不应该发一张表情包吗",
         ]
         negatives = [
             "不来个表情包",
@@ -44,7 +45,16 @@ class PromptClassificationTests(unittest.TestCase):
             self.assertFalse(reaction.is_forced_request(prompt), prompt)
 
     def test_followup_requests(self):
-        positives = ["有别的吗？", "下一张", "another one", "one more meme", "anything else"]
+        positives = [
+            "有别的吗？",
+            "下一张",
+            "再来一张",
+            "再来一张表情包",
+            "再来一张图",
+            "another one",
+            "one more meme",
+            "anything else",
+        ]
         negatives = ["继续", "下一个", "another task", "what else should we fix"]
         for prompt in positives:
             self.assertTrue(reaction.is_followup_request(prompt), prompt)
@@ -144,7 +154,7 @@ class RuntimeDecisionTests(unittest.TestCase):
             self.assertEqual("FORCED", event["event"])
             self.assertEqual("direct", event["trigger"])
 
-    def test_followup_bypasses_cooldown_only_with_play_chain(self):
+    def test_explicit_followup_bypasses_cooldown_without_play_chain(self):
         with RuntimeSandbox() as sandbox:
             sandbox.write_state({
                 "version": reaction.STATE_VERSION,
@@ -154,13 +164,13 @@ class RuntimeDecisionTests(unittest.TestCase):
                         "last_hit": 3,
                         "protocol_version": None,
                         "pending_offer": None,
-                        "play_chain": True,
+                        "play_chain": False,
                     }
                 },
             })
             output = sandbox.run_main(
                 reaction,
-                {"session_id": "follow", "turn_id": "4", "prompt": "another one"},
+                {"session_id": "follow", "turn_id": "4", "prompt": "再来一张"},
             )
             self.assertTrue(output)
             event = sandbox.read_log()[-1]

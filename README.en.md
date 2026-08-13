@@ -37,10 +37,10 @@ Codex Meme is a fully local community project built from three Codex hooks: `Ses
 
 - Randomly offers 3 candidates after warmup, cooldown, and probability checks.
 - Direct requests such as “send me a meme” bypass probability and cooldown.
-- Follow-ups such as “another one” work only after an image was actually shown.
+- Explicit follow-ups such as “another one” directly request fresh candidates and bypass ordinary probability, warmup, and cooldown checks.
 - GIF requests only draw from enabled GIF assets.
 - Serious topics, no-image requests, and strict JSON/code/patch formats are blocked locally.
-- The Stop hook audits use, declines, and assets outside the current offer while updating follow-up state; optional logs can retain these diagnostic events.
+- The Stop hook audits use, declines, and assets outside the current offer while recording follow-up state; optional logs can retain these diagnostic events.
 
 ## What it does not do
 
