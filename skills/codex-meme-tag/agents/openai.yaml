@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Meme 视觉标注"
+  short_description: "批量读取本地表情包视觉内容，自动写入多维标签并持续处理待标注队列"
+  default_prompt: "Use $codex-meme-tag to visually tag all pending Codex Meme assets."
