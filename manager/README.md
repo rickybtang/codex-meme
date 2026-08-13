@@ -14,6 +14,12 @@ python manager/server.py --library /path/to/meme-library
 
 控制台会读取仓库 `presets/` 下的场景预设。加载预设只修改页面草稿，仍需点击“保存全部配置”才会写入实际 Hook 配置。
 
+## ChineseBQB 数据源
+
+启动时增加 `--source /path/to/ChineseBQB` 即可接入本地 ChineseBQB。页面搜索读取本地 Git 索引，不需要网络；结果每批加载 60 张，接近页面底部时自动加载下一批。图片预览保存到图库同级的 `codex-meme-library.source-preview-cache`，只有勾选并批量导入后才进入正式图库和视觉标注队列。
+
+对于 partial clone 中尚未缓存的 blob，第一次预览需要 Git 网络，失败时页面提供重试。单次最多导入 200 张；搜索和已缓存预览仍可离线使用。
+
 ## AI 视觉标注
 
 文件名推断只是新图片的临时引导，状态为 `inferred`，不能冒充视觉识别。可信的视觉标注流程分为两步：
