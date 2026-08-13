@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -174,3 +175,26 @@ def apply_ai_tags(manifest: list[dict[str, object]], results: list[dict[str, obj
         }
         updated += 1
     return updated, errors
+
+
+def move_assets_to_trash(library_root: Path, manifest: list[dict], ids: list[str], trash_root: Path) -> dict:
+    selected = {str(value) for value in ids}
+    by_id = {str(item.get("id")): item for item in manifest}
+    missing = sorted(selected - set(by_id))
+    if missing:
+        raise ValueError("unknown asset ids: " + ", ".join(missing))
+    plan = []
+    for asset_id in selected:
+        source = Path(str(by_id[asset_id].get("path", ""))).resolve()
+        source.relative_to(library_root)
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        plan.append((asset_id, source, source.relative_to(library_root)))
+    batch = trash_root / datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
+    moved = []
+    for asset_id, source, relative in plan:
+        target = batch / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(source), str(target))
+        moved.append({"id": asset_id, "from": source.as_posix(), "to": target.as_posix()})
+    return {"moved": moved, "rollback_dir": batch.as_posix()}

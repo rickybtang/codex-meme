@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from manager.library import apply_ai_tags, build_manifest, read_json, tagging_queue, write_json_atomic
+from manager.library import apply_ai_tags, build_manifest, move_assets_to_trash, read_json, tagging_queue, write_json_atomic
 
 
 class ManagerTests(unittest.TestCase):
@@ -32,6 +32,23 @@ class ManagerTests(unittest.TestCase):
             target = Path(directory) / "nested" / "value.json"
             write_json_atomic(target, {"中文": [1, 2]})
             self.assertEqual({"中文": [1, 2]}, read_json(target, None))
+
+    def test_batch_delete_moves_to_recoverable_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); library = root / "library"; trash = root / "trash"
+            image = library / "group" / "one.jpg"; image.parent.mkdir(parents=True); image.write_bytes(b"image")
+            result = move_assets_to_trash(library.resolve(), [{"id": "one", "path": image.resolve().as_posix()}], ["one"], trash)
+            self.assertFalse(image.exists())
+            self.assertTrue(Path(result["moved"][0]["to"]).is_file())
+
+    def test_batch_delete_prevalidates_before_moving(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); library = root / "library"; trash = root / "trash"
+            image = library / "one.jpg"; image.parent.mkdir(parents=True); image.write_bytes(b"image")
+            manifest = [{"id": "one", "path": image.resolve().as_posix()}, {"id": "missing", "path": (library / "missing.jpg").resolve().as_posix()}]
+            with self.assertRaises(FileNotFoundError):
+                move_assets_to_trash(library.resolve(), manifest, ["one", "missing"], trash)
+            self.assertTrue(image.is_file())
 
 if __name__ == "__main__":
     unittest.main()
