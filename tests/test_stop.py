@@ -26,6 +26,7 @@ class StopHookTests(unittest.TestCase):
             self.assertEqual("USED_TEXT", sandbox.read_log()[-1]["event"])
             slot = sandbox.read_state()["sessions"]["stop"]
             self.assertTrue(slot["play_chain"])
+            self.assertEqual(1, slot["last_hit"])
             self.assertIsNone(slot["pending_offer"])
 
     def test_decline_closes_followup_chain(self):
@@ -36,7 +37,35 @@ class StopHookTests(unittest.TestCase):
                 {"session_id": "stop", "turn_id": "turn", "last_assistant_message": "plain answer"},
             )
             self.assertEqual("DECLINED", sandbox.read_log()[-1]["event"])
-            self.assertFalse(sandbox.read_state()["sessions"]["stop"]["play_chain"])
+            slot = sandbox.read_state()["sessions"]["stop"]
+            self.assertFalse(slot["play_chain"])
+            self.assertEqual(reaction.NO_HIT, slot["last_hit"])
+
+    def test_declined_offer_does_not_start_cooldown(self):
+        with RuntimeSandbox(config_overrides={"warmup_turns": 0, "probability": 1.0, "cooldown_turns": 5}) as sandbox:
+            self.create_offer(sandbox, session_id="declined", turn_id="1")
+            sandbox.run_main(
+                stop_hook,
+                {"session_id": "declined", "turn_id": "1", "last_assistant_message": "plain answer"},
+            )
+            next_output = sandbox.run_main(
+                reaction,
+                {"session_id": "declined", "turn_id": "2", "prompt": "hello"},
+            )
+            self.assertTrue(next_output)
+            self.assertEqual(["FORCED", "DECLINED", "OFFER"], [entry["event"] for entry in sandbox.read_log()])
+
+    def test_decline_clears_legacy_offer_time_cooldown(self):
+        with RuntimeSandbox() as sandbox:
+            self.create_offer(sandbox, session_id="legacy", turn_id="1")
+            state = sandbox.read_state()
+            state["sessions"]["legacy"]["last_hit"] = 1
+            sandbox.write_state(state)
+            sandbox.run_main(
+                stop_hook,
+                {"session_id": "legacy", "turn_id": "1", "last_assistant_message": "plain answer"},
+            )
+            self.assertEqual(reaction.NO_HIT, sandbox.read_state()["sessions"]["legacy"]["last_hit"])
 
     def test_unoffered_asset_and_mixed_use_are_abnormal(self):
         specs = [

@@ -5,5 +5,15 @@
   "warmup_turns": 2,
   "asset_roots": [],
   "log": true,
-  "max_sessions": 40
+  "max_sessions": 40,
+  "workflow_scenes": {
+    "default": {
+      "display_name": "默认场景",
+      "description": "未命中其他场景时使用的通用兜底规则。",
+      "order": 0,
+      "probability": 0.2,
+      "cooldown_turns": 5,
+      "tags_any": []
+    }
+  }
 }

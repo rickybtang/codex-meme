@@ -96,7 +96,7 @@ manifest 示例见 [`templates/manifest.example.json`](templates/manifest.exampl
 | 配置 | 默认值 | 说明 |
 | --- | ---: | --- |
 | `probability` | `0.20` | 普通、非冷却回合提供候选的概率 |
-| `cooldown_turns` | `5` | 命中后的普通回合冷却 |
+| `cooldown_turns` | `5` | 表情包实际出现在回复后的普通回合冷却；仅生成候选但未采用时不冷却 |
 | `warmup_turns` | `2` | 新会话前两轮不随机触发 |
 | `log` | `true` | 可选的本地诊断日志，默认开启 |
 | `max_sessions` | `40` | 本地状态最多保留的会话数 |
@@ -113,7 +113,9 @@ Codex Meme 默认把可选诊断日志写入 `~/.codex/hooks/codex-meme/reaction
 
 `probability` 不是固定值，可以在 `0.0` 到 `1.0` 之间调整：`0.20` 表示符合条件的普通回合有 20% 概率提供候选，`0.50` 表示 50%，`1.0` 表示每个符合条件且不在冷却期的普通回合都提供候选。设为 `0.0` 会关闭随机触发，但明确点播和明确追图仍然可用。
 
-实际出现频率还会受到 `warmup_turns`、`cooldown_turns` 和严肃话题等本地拦截规则影响，因此通常低于单独看到的概率值。明确点播和明确追图会绕过概率、预热和冷却；严肃话题和禁图要求仍然优先拦截。
+实际出现频率还会受到 `warmup_turns`、`cooldown_turns` 和安全敏感话题等本地拦截规则影响，因此通常低于单独看到的概率值。只有候选真正出现在回复后才开始冷却；未采用候选不会占用冷却。明确点播和明确追图会绕过概率、预热和冷却；禁图要求仍然优先拦截。
+
+工作场景完全由配置驱动。默认配置只包含通用兜底规则；[`presets/software-development.json`](presets/software-development.json) 提供可选的需求、开发、验收和上线流程预设。
 
 安装时可以直接在安装提示词后追加一句：
 

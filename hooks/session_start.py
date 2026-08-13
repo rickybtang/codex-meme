@@ -46,6 +46,7 @@ def main():
         slot["last_hit"] = NO_HIT
         slot["pending_offer"] = None
         slot["play_chain"] = False
+        slot["workflow_scene"] = "default"
         emit = True
     elif source in ("startup", "resume"):
         emit = slot.get("protocol_version") != PROTOCOL_VERSION

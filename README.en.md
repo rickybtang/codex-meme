@@ -96,7 +96,7 @@ See [`templates/manifest.example.json`](templates/manifest.example.json).
 | Setting | Default | Meaning |
 | --- | ---: | --- |
 | `probability` | `0.20` | Offer probability on eligible normal turns |
-| `cooldown_turns` | `5` | Normal-turn cooldown after an offer |
+| `cooldown_turns` | `5` | Normal-turn cooldown after a meme is actually rendered; unused offers do not start cooldown |
 | `warmup_turns` | `2` | No random offers on the first two turns |
 | `log` | `true` | Optional local diagnostic log, enabled by default |
 | `max_sessions` | `40` | Maximum session states retained locally |
@@ -113,7 +113,9 @@ When the current log reaches approximately 2 MiB, it rotates to `reaction.log.1`
 
 `probability` is configurable from `0.0` to `1.0`. A value of `0.20` means a 20% offer chance on eligible normal turns, `0.50` means 50%, and `1.0` offers candidates on every eligible normal turn outside cooldown. Setting it to `0.0` disables random offers while direct requests and valid follow-ups continue to work.
 
-The effective frequency is also reduced by `warmup_turns`, `cooldown_turns`, and local guards such as serious-topic detection. Direct requests and valid follow-ups bypass probability, warmup, and cooldown.
+The effective frequency is also reduced by `warmup_turns`, `cooldown_turns`, and local safety-sensitive-topic guards. Cooldown starts only after a candidate is actually rendered. Direct requests and explicit follow-ups bypass probability, warmup, and cooldown.
+
+Workflow scenes are data-driven. The default configuration contains only a generic fallback; [`presets/software-development.json`](presets/software-development.json) provides an optional requirement-to-delivery workflow preset.
 
 To customize it during installation, append a sentence like this to the installation prompt:
 

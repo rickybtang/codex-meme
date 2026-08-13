@@ -49,11 +49,9 @@ DEFAULTS = {
         "自杀", "抑郁", "去世", "病危", "住院", "确诊", "癌",
         "事故", "报警", "遗嘱", "葬礼",
         "离婚", "分手", "裁员", "失业",
-        "严肃", "认真回答", "别开玩笑", "正经点",
         "suicide", "depression", "died", "death", "terminal illness",
-        "hospitalized", "diagnosed", "cancer", "funeral", "divorce",
-        "breakup", "laid off", "unemployed", "answer seriously",
-        "be serious", "no jokes",
+        "hospitalized", "diagnosed", "cancer", "accident", "funeral", "divorce",
+        "breakup", "laid off", "unemployed",
     ],
     "skip_phrases": [
         "不要表情包", "别发表情包", "不要发表情包", "不要图片", "别发图片",
@@ -70,6 +68,7 @@ DEFAULTS = {
     ],
     "log": True,
     "max_sessions": 40,
+    "workflow_scenes": {},
 }
 
 FORCE_PATTERN_ZH = re.compile(
@@ -211,6 +210,8 @@ def load_config():
     for key in ("asset_roots", "allowed_extensions", "skip_keywords", "skip_phrases"):
         if not isinstance(cfg.get(key), list):
             cfg[key] = list(DEFAULTS[key])
+    if not isinstance(cfg.get("workflow_scenes"), dict):
+        cfg["workflow_scenes"] = {}
     return cfg
 
 
@@ -221,6 +222,7 @@ def default_slot():
         "protocol_version": None,
         "pending_offer": None,
         "play_chain": False,
+        "workflow_scene": "default",
     }
 
 
@@ -237,6 +239,8 @@ def normalize_slot(value):
         pending = value.get("pending_offer")
         slot["pending_offer"] = pending if isinstance(pending, dict) else None
         slot["play_chain"] = value.get("play_chain") is True
+        workflow_scene = value.get("workflow_scene")
+        slot["workflow_scene"] = workflow_scene if isinstance(workflow_scene, str) else "default"
     return slot
 
 
@@ -367,7 +371,19 @@ def load_assets(cfg=None):
         path = normalized_absolute_path(raw_path)
         if asset_id in seen_ids or path in seen_paths or not path_is_allowed(path, cfg):
             continue
-        assets.append({"id": asset_id, "label": label, "path": path})
+        tags = item.get("tags") if isinstance(item.get("tags"), dict) else {}
+        normalized_tags = {}
+        for dimension, values in tags.items():
+            if isinstance(dimension, str) and isinstance(values, list):
+                normalized_tags[dimension] = [str(value).strip() for value in values if str(value).strip()]
+        tagging = item.get("tagging") if isinstance(item.get("tagging"), dict) else {}
+        assets.append({
+            "id": asset_id,
+            "label": label,
+            "path": path,
+            "tags": normalized_tags,
+            "tagging": tagging,
+        })
         seen_ids.add(asset_id)
         seen_paths.add(path)
     return assets
@@ -456,6 +472,82 @@ def requested_asset_kind(prompt):
     ) else None
 
 
+def _contains_any(text, values):
+    return any(str(value).lower() in text for value in values if str(value).strip())
+
+
+def _contains_all(text, values):
+    normalized = [str(value).lower() for value in values if str(value).strip()]
+    return bool(normalized) and all(value in text for value in normalized)
+
+
+def classify_workflow_scene(prompt, cfg, previous_scene="default"):
+    """Classify a user message using configurable deterministic workflow rules."""
+    text = str(prompt or "").lower().replace("’", "'")
+    scenes = cfg.get("workflow_scenes", {})
+    matches = []
+    for name, rule in scenes.items():
+        if name == "default" or not isinstance(rule, dict) or rule.get("enabled") is False:
+            continue
+        any_values = rule.get("keywords_any") if isinstance(rule.get("keywords_any"), list) else []
+        all_values = rule.get("keywords_all") if isinstance(rule.get("keywords_all"), list) else []
+        exclude_values = rule.get("exclude_any") if isinstance(rule.get("exclude_any"), list) else []
+        if exclude_values and _contains_any(text, exclude_values):
+            continue
+        any_match = not any_values or _contains_any(text, any_values)
+        all_match = not all_values or _contains_all(text, all_values)
+        if any_match and all_match and (any_values or all_values):
+            matches.append((int(rule.get("priority", 0)), name))
+    if matches:
+        return max(matches)[1]
+    carry = scenes.get(previous_scene)
+    if isinstance(carry, dict) and carry.get("carry_forward") is True:
+        return previous_scene
+    return "default"
+
+
+def scene_settings(cfg, scene_name):
+    scenes = cfg.get("workflow_scenes", {})
+    rule = scenes.get(scene_name) if isinstance(scenes, dict) else None
+    if not isinstance(rule, dict):
+        rule = scenes.get("default") if isinstance(scenes.get("default"), dict) else {}
+    return {
+        "probability": _bounded_float(rule.get("probability"), cfg.get("probability", 0.20), 0.0, 1.0),
+        "cooldown_turns": _bounded_int(rule.get("cooldown_turns"), cfg.get("cooldown_turns", 5)),
+        "tags_any": [str(value).strip() for value in rule.get("tags_any", []) if str(value).strip()]
+            if isinstance(rule.get("tags_any"), list) else [],
+        "tags_all": [str(value).strip() for value in rule.get("tags_all", []) if str(value).strip()]
+            if isinstance(rule.get("tags_all"), list) else [],
+    }
+
+
+def asset_tag_values(asset):
+    values = set()
+    for items in asset.get("tags", {}).values():
+        if isinstance(items, list):
+            values.update(str(item).lower() for item in items)
+    return values
+
+
+def filter_assets_by_tags(assets, tags_any=None, tags_all=None):
+    tags_any = {str(value).lower() for value in (tags_any or [])}
+    tags_all = {str(value).lower() for value in (tags_all or [])}
+    if not tags_any and not tags_all:
+        return assets
+    exact = []
+    any_matches = []
+    for asset in assets:
+        values = asset_tag_values(asset)
+        if tags_all.issubset(values) and (not tags_any or values.intersection(tags_any)):
+            exact.append(asset)
+        elif tags_any and values.intersection(tags_any):
+            any_matches.append(asset)
+    if len(exact) >= 3:
+        return exact
+    combined = exact + [asset for asset in any_matches if asset not in exact]
+    return combined if len(combined) >= 3 else assets
+
+
 def filter_assets_by_kind(assets, asset_kind):
     if asset_kind == "gif":
         return [
@@ -466,7 +558,7 @@ def filter_assets_by_kind(assets, asset_kind):
     return assets
 
 
-def build_offer(kind, turn_id, assets, asset_kind=None):
+def build_offer(kind, turn_id, assets, asset_kind=None, scene="default"):
     nonce = secrets.token_hex(3)
     chosen = secrets.SystemRandom().sample(assets, 3)
     parts = []
@@ -479,6 +571,7 @@ def build_offer(kind, turn_id, assets, asset_kind=None):
         "nonce": nonce,
         "kind": kind,
         "asset_kind": asset_kind,
+        "scene": scene,
         "candidate_ids": [asset["id"] for asset in chosen],
         "candidate_paths": [asset["path"] for asset in chosen],
     }
@@ -520,6 +613,10 @@ def main():
         log_event(cfg, "SKIP", session_id, turn_id, turn, reason=reason)
         quiet_exit()
 
+    previous_scene = slot.get("workflow_scene", "default")
+    scene = classify_workflow_scene(prompt, cfg, previous_scene)
+    slot["workflow_scene"] = scene
+    settings = scene_settings(cfg, scene)
     asset_kind = requested_asset_kind(prompt)
     dynamic_forced = asset_kind == "gif"
     direct_forced = is_forced_request(prompt) or dynamic_forced
@@ -537,17 +634,19 @@ def main():
         quiet_exit()
 
     last_hit = int(slot.get("last_hit", NO_HIT))
-    if not forced and (turn - last_hit) <= int(cfg.get("cooldown_turns", 5)):
+    if not forced and (turn - last_hit) <= settings["cooldown_turns"]:
         save_state(state, cfg)
-        log_event(cfg, "COOL", session_id, turn_id, turn, since=turn - last_hit)
+        log_event(cfg, "COOL", session_id, turn_id, turn, since=turn - last_hit, scene=scene)
         quiet_exit()
 
-    if not forced and random.random() >= float(cfg.get("probability", 0.20)):
+    if not forced and random.random() >= settings["probability"]:
         save_state(state, cfg)
-        log_event(cfg, "MISS", session_id, turn_id, turn, reason="probability")
+        log_event(cfg, "MISS", session_id, turn_id, turn, reason="probability", scene=scene,
+                  probability=settings["probability"])
         quiet_exit()
 
     assets = filter_assets_by_kind(load_assets(cfg), asset_kind)
+    assets = filter_assets_by_tags(assets, settings["tags_any"], settings["tags_all"])
     if len(assets) < 3:
         save_state(state, cfg)
         reason = "fewer_than_3_%s_assets" % asset_kind if asset_kind else "fewer_than_3_valid_assets"
@@ -555,8 +654,7 @@ def main():
         quiet_exit()
 
     kind = "FORCED" if forced else "OFFER"
-    nonce, chosen, signal, pending = build_offer(kind, turn_id, assets, asset_kind)
-    slot["last_hit"] = turn
+    nonce, chosen, signal, pending = build_offer(kind, turn_id, assets, asset_kind, scene)
     slot["pending_offer"] = pending
     save_state(state, cfg)
     log_event(
@@ -569,6 +667,8 @@ def main():
         candidate_ids=[asset["id"] for asset in chosen],
         trigger=force_source,
         asset_kind=asset_kind,
+        scene=scene,
+        probability=1.0 if forced else settings["probability"],
     )
     output_additional_context("UserPromptSubmit", signal)
 

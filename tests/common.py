@@ -68,7 +68,9 @@ class RuntimeSandbox:
 
     def write_assets(self, specs):
         manifest = []
-        for asset_id, filename, label in specs:
+        for spec in specs:
+            asset_id, filename, label = spec[:3]
+            tags = spec[3] if len(spec) > 3 else {}
             path = self.assets_dir / filename
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"test")
@@ -77,6 +79,7 @@ class RuntimeSandbox:
                 "path": path.as_posix(),
                 "label": label,
                 "enabled": True,
+                "tags": tags,
             })
         self.manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         return manifest

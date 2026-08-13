@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest import mock
 
-from common import RuntimeSandbox, reaction
+from common import RuntimeSandbox, reaction, stop_hook
 
 
 class PromptClassificationTests(unittest.TestCase):
@@ -84,7 +84,7 @@ class PromptClassificationTests(unittest.TestCase):
     def test_skip_rules_are_bilingual(self):
         cfg = reaction.load_config()
         for prompt in [
-            "请认真回答这个事故问题",
+            "请回答这个事故问题",
             "只输出 JSON",
             "只给代码",
             "只返回补丁",
@@ -96,6 +96,33 @@ class PromptClassificationTests(unittest.TestCase):
         ]:
             self.assertIsNotNone(reaction.skip_reason(prompt, cfg), prompt)
         self.assertIsNone(reaction.skip_reason("this is a serious performance optimization", cfg))
+        self.assertIsNone(reaction.skip_reason("请严肃认真地推进这个需求", cfg))
+
+    def test_workflow_scene_classification_priority(self):
+        scenes = {
+            "default": {"probability": 0.3},
+            "requirement": {"priority": 10, "keywords_any": ["需求"]},
+            "issue": {"priority": 90, "keywords_any": ["不对", "遗漏"]},
+            "done": {"priority": 100, "keywords_any": ["验收通过"]},
+        }
+        with RuntimeSandbox(config_overrides={"workflow_scenes": scenes}):
+            cfg = reaction.load_config()
+            self.assertEqual("requirement", reaction.classify_workflow_scene("继续聊需求", cfg))
+            self.assertEqual("issue", reaction.classify_workflow_scene("这个需求不对，有遗漏", cfg))
+            self.assertEqual("done", reaction.classify_workflow_scene("验收通过，可以提交", cfg))
+            self.assertEqual("default", reaction.classify_workflow_scene("你好", cfg))
+
+    def test_scene_settings_are_configurable(self):
+        scenes = {
+            "default": {"probability": 0.3, "cooldown_turns": 2},
+            "issue": {"probability": 0.8, "cooldown_turns": 0, "tags_any": ["抱歉"]},
+        }
+        with RuntimeSandbox(config_overrides={"workflow_scenes": scenes}):
+            cfg = reaction.load_config()
+            self.assertEqual(
+                {"probability": 0.8, "cooldown_turns": 0, "tags_any": ["抱歉"], "tags_all": []},
+                reaction.scene_settings(cfg, "issue"),
+            )
 
     def test_ascii_skip_rules_preserve_words_and_mixed_language_boundaries(self):
         cfg = reaction.load_config()
@@ -137,10 +164,19 @@ class RuntimeDecisionTests(unittest.TestCase):
                 fourth = sandbox.run_main(reaction, {"session_id": session, "turn_id": "4", "prompt": "hello"})
             payload = json.loads(fourth)
             self.assertEqual("UserPromptSubmit", payload["hookSpecificOutput"]["hookEventName"])
+            pending = sandbox.read_state()["sessions"][session]["pending_offer"]
+            sandbox.run_main(
+                stop_hook,
+                {
+                    "session_id": session,
+                    "turn_id": "4",
+                    "last_assistant_message": pending["candidate_paths"][0],
+                },
+            )
             fifth = sandbox.run_main(reaction, {"session_id": session, "turn_id": "5", "prompt": "hello"})
             self.assertEqual("", fifth)
             events = [entry["event"] for entry in sandbox.read_log()]
-            self.assertEqual(["MISS", "MISS", "MISS", "OFFER", "COOL"], events)
+            self.assertEqual(["MISS", "MISS", "MISS", "OFFER", "USED_TEXT", "COOL"], events)
 
     def test_direct_request_bypasses_warmup(self):
         with RuntimeSandbox() as sandbox:
@@ -258,6 +294,39 @@ class RuntimeDecisionTests(unittest.TestCase):
 
             self.assertEqual(current_contents, backup_path.read_text(encoding="utf-8"))
             self.assertEqual("MISS", sandbox.read_log()[0]["event"])
+
+    def test_scene_probability_and_tag_filtering(self):
+        specs = [
+            ("01", "sorry-1.gif", "sorry one", {"emotion": ["抱歉"]}),
+            ("02", "sorry-2.gif", "sorry two", {"emotion": ["抱歉"]}),
+            ("03", "sorry-3.jpg", "sorry three", {"emotion": ["抱歉"]}),
+            ("04", "happy.jpg", "happy", {"emotion": ["开心"]}),
+        ]
+        scenes = {
+            "default": {"probability": 0.0, "cooldown_turns": 2},
+            "issue": {
+                "priority": 90,
+                "probability": 1.0,
+                "cooldown_turns": 0,
+                "keywords_any": ["不对"],
+                "tags_any": ["抱歉"],
+            },
+        }
+        with RuntimeSandbox(
+            asset_specs=specs,
+            config_overrides={"workflow_scenes": scenes, "warmup_turns": 0},
+        ) as sandbox:
+            output = sandbox.run_main(
+                reaction,
+                {"session_id": "workflow", "turn_id": "1", "prompt": "这里不对，需要修复"},
+            )
+            payload = json.loads(output)
+            context = payload["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("sorry-1.gif", context)
+            self.assertIn("sorry-2.gif", context)
+            self.assertIn("sorry-3.jpg", context)
+            self.assertNotIn("happy.jpg", context)
+            self.assertEqual("issue", sandbox.read_log()[-1]["scene"])
 
 
 if __name__ == "__main__":

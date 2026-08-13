@@ -5,6 +5,7 @@
 import sys
 
 from reaction import (
+    NO_HIT,
     get_session,
     load_assets,
     load_config,
@@ -69,6 +70,7 @@ def main():
             )
         elif used_indexes:
             slot["play_chain"] = True
+            slot["last_hit"] = int(slot.get("turn") or 0)
             log_event(
                 cfg,
                 "USED_TEXT",
@@ -81,6 +83,8 @@ def main():
             )
         else:
             slot["play_chain"] = False
+            if int(slot.get("last_hit", NO_HIT)) == int(slot.get("turn") or 0):
+                slot["last_hit"] = NO_HIT
             log_event(
                 cfg,
                 "DECLINED",
